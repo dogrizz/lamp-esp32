@@ -1,22 +1,23 @@
 import time
 
+import ujson
 import uasyncio as asyncio
 from esp32 import NVS
 from led_mgr import LedManager
 from led_runner import LedRunner
-from microdot_asyncio import Microdot
+from smaug import SmaugReporter
 from status_led import StatusLED
 from sun_data import Coordinates, SunDataFetcher
+from sync import Syncer
 from time_sync import TimeSync
 from wifi import WiFiManager
 
-COORDINATES = Coordinates(latitude=54.430378, longitude=18.4383987)
-NUM_LEDS = 18
-LED_PIN = 25
-COLOR = (255, 160, 90)
-BRIGHTNESS = 0.6
-MAX_LAMP_TIME = 12 * 60 * 60  # seconds
-STATUS_PORT = 80
+CONFIG_FILE = "config.json"  # see config.example.json, upload with `just config`
+
+
+def load_config() -> dict:
+    with open(CONFIG_FILE) as f:
+        return ujson.load(f)
 
 
 def get_str(nvs: NVS, key: str) -> str:
@@ -35,21 +36,7 @@ def color_str(color) -> str:
     return f"(r:{r} g:{g} b:{b})"
 
 
-app = Microdot()
-nvs_wifi = NVS("wifi")
-wifi = WiFiManager(get_str(nvs_wifi, "ssid"), get_str(nvs_wifi, "pass"))
-status_led = StatusLED()
-time_sync = TimeSync(wifi)
-nvs_weather = NVS("weather")
-sun_data_fetcher = SunDataFetcher(wifi, get_str(nvs_weather, "api_key"), COORDINATES)
-led_manager = LedManager(
-    led_pin=LED_PIN, number_of_leds=NUM_LEDS, color=COLOR, target_brightness=BRIGHTNESS
-)
-led = LedRunner(sun_data_fetcher, led_manager, MAX_LAMP_TIME)
-
-
-@app.get("/info")
-async def status(request):
+def make_report() -> dict:
     return {
         "name": "Lamp",
         "status": led_manager.status,
@@ -62,15 +49,41 @@ async def status(request):
             "target": color_str(led_manager.color),
         },
         "plan": {"on": date_str(led._turn_on), "dim": date_str(led._dim)},
+        "sync_attempts": syncer.attempts,
     }
 
 
+config = load_config()
+led_cfg = config["led"]
+schedule = config["schedule_utc"]
+nvs_wifi = NVS("wifi")
+wifi = WiFiManager(get_str(nvs_wifi, "ssid"), get_str(nvs_wifi, "pass"))
+time_sync = TimeSync()
+nvs_weather = NVS("weather")
+sun_data_fetcher = SunDataFetcher(
+    get_str(nvs_weather, "api_key"), Coordinates(**config["coordinates"])
+)
+reporter = SmaugReporter(config["smaug_url"], config["device_id"])
+syncer = Syncer(wifi, time_sync, sun_data_fetcher, reporter, make_report)
+status_led = StatusLED(config["status_led_pin"])
+led_manager = LedManager(
+    led_pin=led_cfg["pin"],
+    number_of_leds=led_cfg["count"],
+    color=tuple(led_cfg["color"]),
+    target_brightness=led_cfg["brightness"],
+)
+led = LedRunner(
+    syncer,
+    led_manager,
+    config["max_lamp_time_s"],
+    shutoff_hour=schedule["shutoff_hour"],
+    sync_hour=schedule["sync_hour"],
+)
+
+
 async def main():
-    asyncio.create_task(wifi.keepalive())
-    asyncio.create_task(status_led.run(wifi))
-    asyncio.create_task(time_sync.daily_sync())
+    asyncio.create_task(status_led.run(wifi, syncer))
     asyncio.create_task(led.run())
-    asyncio.create_task(app.start_server(port=STATUS_PORT))
     await asyncio.Event().wait()
 
 

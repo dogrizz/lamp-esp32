@@ -6,3 +6,5 @@ deploy:
     mpremote fs cp src/lamp/*.py :
 repl:
     mpremote repl
+config:
+    mpremote fs cp config.json :config.json

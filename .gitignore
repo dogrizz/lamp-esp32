@@ -2,3 +2,4 @@
 src/nvs_setup/**
 **/__pycache__/**
 .zed
+config.json

@@ -4,11 +4,10 @@ import neopixel
 import uasyncio as asyncio
 from led_mgr import LedManager
 from machine import Pin
-from sun_data import SunDataFetcher
+from sync import Syncer
 
 LED_DIM_TIME = 10 * 60  # seconds
 UNIX_OFFSET = 946684800
-SHUTOFF_HOUR = 1
 
 
 def calc_delay_t(target_time: tuple) -> int:
@@ -39,13 +38,17 @@ class LedRunner:
 
     def __init__(
         self,
-        sun_data_fetcher: SunDataFetcher,
+        syncer: Syncer,
         led_mgr: LedManager,
         max_lamp_time_s: int,
+        shutoff_hour: int,
+        sync_hour: int,
     ):
-        self.sun_data_fetcher: SunDataFetcher = sun_data_fetcher
+        self.syncer: Syncer = syncer
         self.led_mgr = led_mgr
         self.max_lamp_time = max_lamp_time_s
+        self.shutoff_hour = shutoff_hour
+        self.sync_hour = sync_hour
 
     def calculate(self, sun_data):
         self._turn_on = time.localtime(sun_data.sunrise - UNIX_OFFSET)
@@ -60,7 +63,7 @@ class LedRunner:
 
     async def run(self):
         self.led_mgr.clear()
-        self.calculate(await self.sun_data_fetcher.fetch_sun_data())
+        await self.syncer.sync(self.calculate)
         while True:
             on = time.mktime(self._turn_on)
             off_dim_start = time.mktime(self._dim) - LED_DIM_TIME
@@ -73,8 +76,8 @@ class LedRunner:
                 await self.led_mgr.run(calc_delay_t(time.localtime(off_dim_start)))
                 await self.led_mgr.bring_down(LED_DIM_TIME)
             self.led_mgr.fill_dim()
-            await wait_until(hour=1)
+            await wait_until(hour=self.shutoff_hour)
             self.led_mgr.clear()
             print("[led] waiting for next sync")
-            await wait_until(hour=2)
-            self.calculate(await self.sun_data_fetcher.fetch_sun_data())
+            await wait_until(hour=self.sync_hour)
+            await self.syncer.sync(self.calculate)

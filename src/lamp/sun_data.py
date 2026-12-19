@@ -1,7 +1,7 @@
-import uasyncio as asyncio
 import ujson
 import urequests
-from wifi import WiFiManager
+
+REQUEST_TIMEOUT_S = 10
 
 
 class Coordinates:
@@ -20,25 +20,25 @@ class SunData:
 
 
 class SunDataFetcher:
-    def __init__(self, wifi: WiFiManager, api_key: str, coords: Coordinates):
-        self.wifi: WiFiManager = wifi
+    def __init__(self, api_key: str, coords: Coordinates):
         self.api_key: str = api_key
         self.coords: Coordinates = coords
 
-    async def fetch_sun_data(self) -> SunData:
-        while not self.wifi.connected:
-            await asyncio.sleep(1)
+    def fetch_sun_data(self):
+        """Returns SunData, or None on failure. Needs wifi to be up."""
+        url = f"http://api.openweathermap.org/data/2.5/weather?appid={self.api_key}&units=metric&lat={self.coords.latitude}&lon={self.coords.longitude}"
+        r = None
         try:
             print(f"[data] fetching sun data for {self.coords}")
-            url = f"http://api.openweathermap.org/data/2.5/weather?appid={self.api_key}&units=metric&lat={self.coords.latitude}&lon={self.coords.longitude}"
-            r = urequests.get(url)
+            r = urequests.get(url, timeout=REQUEST_TIMEOUT_S)
             data = ujson.loads(r.text)
             sunrise = data["sys"]["sunrise"]
             sunset = data["sys"]["sunset"]
-            r.close()
             print(f"[data] sunrise: {sunrise} sunset: {sunset}")
             return SunData(sunrise, sunset)
         except Exception as e:
             print("[data] error:", e)
-            await asyncio.sleep(1)
-            return await self.fetch_sun_data()
+            return None
+        finally:
+            if r is not None:
+                r.close()
