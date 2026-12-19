@@ -1,5 +1,6 @@
 import time
 
+import errors
 import ntptime
 
 
@@ -19,4 +20,5 @@ class TimeSync:
             return True
         except Exception as e:
             print("[time] sync failed:", e)
+            errors.record(f"ntp sync failed: {e}")
             return False

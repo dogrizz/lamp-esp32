@@ -6,7 +6,6 @@ LIT_UP = 1
 FADE = 2
 FULL_ON = 1.0
 FULL_OFF = 0
-DIM = 0.15
 
 
 def gamma_scale(progress: float, target: int, gamma=2.2) -> int:
@@ -16,11 +15,19 @@ def gamma_scale(progress: float, target: int, gamma=2.2) -> int:
 
 class LedManager:
     def __init__(
-        self, led_pin: int, number_of_leds: int, color: tuple, target_brightness: float
+        self,
+        led_pin: int,
+        number_of_leds: int,
+        color: tuple,
+        target_brightness: float,
+        dim_level: float,
     ):
         self._np = neopixel.NeoPixel(pin=Pin(led_pin), n=number_of_leds)
         if target_brightness > 1 or target_brightness < 0:
             raise ValueError("Invalid brightness")
+        if dim_level > 1 or dim_level < 0:
+            raise ValueError("Invalid dim level")
+        self.dim_level = dim_level
         r, g, b = color
         self.color = (
             int(r * target_brightness),
@@ -77,7 +84,7 @@ class LedManager:
     def fill_dim(self):
         self.status = "running dim"
         print("[led_mgr] running dim at dim settings")
-        self.fill_strip(self.color, DIM)
+        self.fill_strip(self.color, self.dim_level)
 
     def clear(self):
         self.status = "off"

@@ -2,6 +2,7 @@ import time
 
 import ujson
 import uasyncio as asyncio
+from errors import date_str
 from esp32 import NVS
 from led_mgr import LedManager
 from led_runner import LedRunner
@@ -26,17 +27,12 @@ def get_str(nvs: NVS, key: str) -> str:
     return buf.rstrip(b"\x00").decode()
 
 
-def date_str(datetime) -> str:
-    y, m, d, h, mi, s, _, _ = datetime
-    return "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}".format(y, m, d, h, mi, s)
-
-
 def color_str(color) -> str:
     r, g, b = color
     return f"(r:{r} g:{g} b:{b})"
 
 
-def make_report() -> dict:
+def make_report(errors: list, errors_dropped: int) -> dict:
     return {
         "name": "Lamp",
         "status": led_manager.status,
@@ -50,6 +46,8 @@ def make_report() -> dict:
         },
         "plan": {"on": date_str(led._turn_on), "dim": date_str(led._dim)},
         "sync_attempts": syncer.attempts,
+        "errors": errors,
+        "errors_dropped": errors_dropped,
     }
 
 
@@ -71,6 +69,7 @@ led_manager = LedManager(
     number_of_leds=led_cfg["count"],
     color=tuple(led_cfg["color"]),
     target_brightness=led_cfg["brightness"],
+    dim_level=led_cfg["dim_level"],
 )
 led = LedRunner(
     syncer,

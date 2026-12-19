@@ -1,9 +1,7 @@
 import time
 
-import neopixel
 import uasyncio as asyncio
 from led_mgr import LedManager
-from machine import Pin
 from sync import Syncer
 
 LED_DIM_TIME = 10 * 60  # seconds
@@ -34,7 +32,7 @@ async def wait_until_t(target_time: tuple):
 
 class LedRunner:
     _turn_on: tuple
-    _turn_off: tuple
+    _dim: tuple
 
     def __init__(
         self,

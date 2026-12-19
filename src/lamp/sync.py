@@ -1,3 +1,4 @@
+import errors
 import uasyncio as asyncio
 from smaug import SmaugReporter
 from sun_data import SunData, SunDataFetcher
@@ -24,7 +25,7 @@ class Syncer:
         self.time_sync = time_sync
         self.sun_data_fetcher = sun_data_fetcher
         self.reporter = reporter
-        self.make_report = make_report  # () -> dict, called after on_sun_data
+        self.make_report = make_report  # (errors, dropped) -> dict, called after on_sun_data
         self.sun_data = None
         self.attempts = 0
         self.failed = False
@@ -43,9 +44,11 @@ class Syncer:
                 prev = self.sun_data
                 self.sun_data = SunData(prev.sunrise + DAY_S, prev.sunset + DAY_S)
                 print("[sync] giving up, reusing previous sun data shifted by a day")
+                errors.record(f"sync gave up after {self.attempts} attempts, reusing previous sun data")
                 on_sun_data(self.sun_data)
                 return
             print(f"[sync] attempt {self.attempts} failed, retrying in {RETRY_DELAY_S}s")
+            errors.record(f"sync attempt {self.attempts} failed")
             await asyncio.sleep(RETRY_DELAY_S)
 
     async def _attempt(self, on_sun_data) -> bool:
@@ -60,5 +63,7 @@ class Syncer:
                 return False
             self.sun_data = sun_data
             on_sun_data(sun_data)
-            self.reporter.send(self.make_report())
+            queued, dropped, mark = errors.pending()
+            if self.reporter.send(self.make_report(queued, dropped)):
+                errors.ack(dropped, mark)
             return True

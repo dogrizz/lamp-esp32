@@ -6,7 +6,8 @@
     "pin": 25,
     "count": 18,
     "color": [255, 160, 90],
-    "brightness": 0.6
+    "brightness": 0.6,
+    "dim_level": 0.15
   },
   "status_led_pin": 2,
   "max_lamp_time_s": 43200,

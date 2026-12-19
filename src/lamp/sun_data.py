@@ -1,3 +1,4 @@
+import errors
 import ujson
 import urequests
 
@@ -38,6 +39,7 @@ class SunDataFetcher:
             return SunData(sunrise, sunset)
         except Exception as e:
             print("[data] error:", e)
+            errors.record(f"sun data fetch failed: {e}")
             return None
         finally:
             if r is not None:

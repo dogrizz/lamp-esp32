@@ -1,3 +1,4 @@
+import errors
 import network
 import uasyncio as asyncio
 
@@ -28,9 +29,11 @@ class WiFiManager:
                 print("[wifi] connected:", self.wlan.ifconfig())
             else:
                 print(f"[wifi] connect failed (status {self.wlan.status()})")
+                errors.record(f"wifi connect failed (status {self.wlan.status()})")
         except OSError as e:
             self.connected = False
             print("[wifi] error:", e)
+            errors.record(f"wifi error: {e}")
         return self.connected
 
     def disconnect(self):
@@ -39,6 +42,7 @@ class WiFiManager:
             self.wlan.active(False)
         except OSError as e:
             print("[wifi] error while disconnecting:", e)
+            errors.record(f"wifi error while disconnecting: {e}")
         self.connected = False
         print("[wifi] off")
 

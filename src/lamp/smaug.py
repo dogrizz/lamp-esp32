@@ -1,3 +1,4 @@
+import errors
 import ujson
 import urequests
 
@@ -25,11 +26,13 @@ class SmaugReporter:
             )
             if r.status_code != 200:
                 print(f"[smaug] rejected with {r.status_code}")
+                errors.record(f"smaug rejected report with {r.status_code}")
                 return False
             print("[smaug] report sent")
             return True
         except Exception as e:
             print("[smaug] error:", e)
+            errors.record(f"smaug send failed: {e}")
             return False
         finally:
             if r is not None:
