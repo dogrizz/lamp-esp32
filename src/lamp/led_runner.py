@@ -8,6 +8,7 @@ from sun_data import SunDataFetcher
 
 LED_DIM_TIME = 10 * 60  # seconds
 UNIX_OFFSET = 946684800
+SHUTOFF_HOUR = 1
 
 
 def calc_delay_t(target_time: tuple) -> int:
@@ -48,17 +49,21 @@ class LedRunner:
 
     def calculate(self, sun_data):
         self._turn_on = time.localtime(sun_data.sunrise - UNIX_OFFSET)
-        self._turn_off = time.localtime(
-            sun_data.sunrise + self.max_lamp_time - UNIX_OFFSET
+        self._dim = time.localtime(
+            max(
+                sun_data.sunrise + self.max_lamp_time - UNIX_OFFSET,
+                sun_data.sunset - UNIX_OFFSET,
+            )
         )
-        print(f"[led] calculated lamp start: {self._turn_on} and end {self._turn_off}")
+
+        print(f"[led] calculated lamp start: {self._turn_on} dim: {self._dim}")
 
     async def run(self):
         self.led_mgr.clear()
         self.calculate(await self.sun_data_fetcher.fetch_sun_data())
         while True:
             on = time.mktime(self._turn_on)
-            off_dim_start = time.mktime(self._turn_off) - LED_DIM_TIME
+            off_dim_start = time.mktime(self._dim) - LED_DIM_TIME
             if time.time() < on:
                 print("[led] waiting till lamp start")
                 await wait_until_t(self._turn_on)
@@ -67,6 +72,8 @@ class LedRunner:
             if time.time() <= off_dim_start:
                 await self.led_mgr.run(calc_delay_t(time.localtime(off_dim_start)))
                 await self.led_mgr.bring_down(LED_DIM_TIME)
+            self.led_mgr.fill_dim()
+            await wait_until(hour=1)
             self.led_mgr.clear()
             print("[led] waiting for next sync")
             await wait_until(hour=2)

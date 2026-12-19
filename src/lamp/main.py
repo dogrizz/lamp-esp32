@@ -61,7 +61,7 @@ async def status(request):
             "current": color_str(led_manager.current),
             "target": color_str(led_manager.color),
         },
-        "plan": {"on": date_str(led._turn_on), "off": date_str(led._turn_off)},
+        "plan": {"on": date_str(led._turn_on), "dim": date_str(led._dim)},
     }
 
 

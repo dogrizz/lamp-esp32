@@ -6,6 +6,7 @@ LIT_UP = 1
 FADE = 2
 FULL_ON = 1.0
 FULL_OFF = 0
+DIM = 0.15
 
 
 def gamma_scale(progress: float, target: int, gamma=2.2) -> int:
@@ -72,6 +73,11 @@ class LedManager:
         print("[led_mgr] running at target settings")
         self.fill_strip(self.color, FULL_ON)
         await asyncio.sleep(duration_s)
+
+    def fill_dim(self):
+        self.status = "running dim"
+        print("[led_mgr] running dim at dim settings")
+        self.fill_strip(self.color, DIM)
 
     def clear(self):
         self.status = "off"
